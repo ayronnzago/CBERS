@@ -12,7 +12,7 @@ LONGE = retangulo_wkt(-47.70, -15.70, -47.68, -15.68)
 @pytest.fixture
 def ler(qgis_app):
     from qgis.core import QgsVectorLayer
-    from cbers_testes.processamento.entrada_qgis import caminho_kml, poligono_da_fonte
+    from cbers4a_wpm.processamento.entrada_qgis import caminho_kml, poligono_da_fonte
 
     def abrir(uri):
         camada = QgsVectorLayer(uri, "teste", "ogr")
@@ -59,7 +59,7 @@ def test_qgis_gpkg_usa_a_camada_escolhida(tmp_path, ler):
 
 def test_qgis_so_feicoes_selecionadas(tmp_path, qgis_app):
     from qgis.core import QgsVectorLayer, QgsVectorLayerSelectedFeatureSource
-    from cbers_testes.processamento.entrada_qgis import poligono_da_fonte
+    from cbers4a_wpm.processamento.entrada_qgis import poligono_da_fonte
 
     gpkg = gravar_vetor(tmp_path / "duas.gpkg", "GPKG", {"duas": [BRASILIA, LONGE]}, srs_wkt_de(4326))
     camada = QgsVectorLayer(gpkg, "duas", "ogr")

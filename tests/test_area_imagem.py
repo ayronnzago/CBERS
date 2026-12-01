@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from conftest import ORIGEM_206_133, wkt_para_4326
-from cbers_testes.core.area_imagem import area_com_imagem
-from cbers_testes.core.geometria import cobertura_real
+from cbers4a_wpm.core.area_imagem import area_com_imagem
+from cbers4a_wpm.core.geometria import cobertura_real
 
 X0, Y0 = ORIGEM_206_133
 # Overviews de 4 a 128 m numa cena sintética de 2 m.

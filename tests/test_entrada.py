@@ -5,7 +5,7 @@ import pytest
 from osgeo import ogr
 
 from conftest import envelope, gravar_vetor, ponto_utm, retangulo_wkt, srs_wkt_de
-from cbers_testes.core.entrada import geometrias_do_arquivo, preparar_poligono
+from cbers4a_wpm.core.entrada import geometrias_do_arquivo, preparar_poligono
 
 # ~2 km em Brasília, lon/lat
 BRASILIA = retangulo_wkt(-47.80, -15.80, -47.78, -15.78)

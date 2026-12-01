@@ -1,14 +1,14 @@
 import datetime
 
-from cbers_testes.core.relatorio import (
+from cbers4a_wpm.core.relatorio import (
     CITACAO,
     aviso_descoberta,
     linha_da_cena,
     metadados_do_mosaico,
     texto_confirmacao,
 )
-from cbers_testes.core.selecao import Candidata
-from cbers_testes.core.stac import Cena
+from cbers4a_wpm.core.selecao import Candidata
+from cbers4a_wpm.core.stac import Cena
 
 
 def candidata(dia, orbita_ponto, nuvem, cobertura):

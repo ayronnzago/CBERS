@@ -15,7 +15,7 @@ ao usar as imagens.
 ## Instalação
 
 **Por arquivo zip:** *Complementos › Gerenciar e instalar complementos › Instalar a partir de
-ZIP*, escolha `cbers_testes-0.1.0.zip` e clique em *Instalar complemento*.
+ZIP*, escolha `cbers4a_wpm-0.1.0.zip` e clique em *Instalar complemento*.
 
 ## Como usar a janela
 

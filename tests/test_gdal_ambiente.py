@@ -1,7 +1,7 @@
 import pytest
 from osgeo import gdal, ogr, osr
 
-from cbers_testes.core.gdal_ambiente import OPCOES_VSICURL, ambiente_gdal, caminho_vsicurl
+from cbers4a_wpm.core.gdal_ambiente import OPCOES_VSICURL, ambiente_gdal, caminho_vsicurl
 
 
 def estado():

@@ -4,8 +4,8 @@ import json
 import pytest
 
 from conftest import retangulo_wkt
-from cbers_testes.core.selecao import TOLERANCIA, avaliar, candidatas_de, selecionar, todas
-from cbers_testes.core.stac import Cena
+from cbers4a_wpm.core.selecao import TOLERANCIA, avaliar, candidatas_de, selecionar, todas
+from cbers4a_wpm.core.stac import Cena
 
 # Polígono de 0,1° x 0,1° em Brasília; as "áreas com imagem" são faixas dele.
 POLIGONO = retangulo_wkt(-47.9, -15.9, -47.8, -15.8)

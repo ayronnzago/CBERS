@@ -5,7 +5,7 @@ import pytest
 from osgeo import gdal
 
 from conftest import ORIGEM_206_133, ponto_utm, retangulo_wkt, wkt_para_4326
-from cbers_testes.core.mosaico import fracao_sem_dados, recortar_mosaicar
+from cbers4a_wpm.core.mosaico import fracao_sem_dados, recortar_mosaicar
 
 X0, Y0 = ORIGEM_206_133
 JANELA = (600, 600, 1400, 1400)
