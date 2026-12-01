@@ -1,0 +1,98 @@
+"""Testes contra o INPE de verdade (lentos, dependem da rede): bash tests/rodar.sh -m rede"""
+
+import datetime
+import re
+import urllib.request
+from contextlib import contextmanager
+
+import pytest
+from osgeo import gdal
+
+from cbers_testes.core.estimativa import volume_bytes
+from cbers_testes.core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
+from cbers_testes.core.mosaico import recortar_mosaicar
+from cbers_testes.core.stac import buscar_cenas
+
+pytestmark = pytest.mark.rede
+
+ID_206_133 = "CBERS4A_WPM_PCA_RGB321_20260924_206_133"
+URL_206_133 = caminho_vsicurl(
+    "https://data.inpe.br/bdc/data/CB4A-WPM-PCA-FUSED/v001/206/133/2026/9/"
+    "CBERS4A_WPM_PCA_RGB321_20260924_206_133.tif"
+)
+CABECALHO = 64 * 1024
+FAIXA = re.compile(r"Downloading (\d+)-(\d+)")
+
+
+def baixar(url):
+    with urllib.request.urlopen(url, timeout=60) as resposta:
+        return resposta.read()
+
+
+@contextmanager
+def trafego():
+    """Conta as requisições e os bytes que o /vsicurl/ baixa dentro do bloco."""
+    registro = {"bytes": 0, "mensagens": []}
+
+    def handler(_classe, _codigo, mensagem):
+        registro["mensagens"].append(mensagem)
+        faixa = FAIXA.search(mensagem or "")
+        if faixa:
+            registro["bytes"] += int(faixa.group(2)) - int(faixa.group(1)) + 1
+
+    gdal.VSICurlClearCache()
+    gdal.SetConfigOption("CPL_DEBUG", "ON")
+    gdal.PushErrorHandler(handler)
+    try:
+        yield registro
+    finally:
+        gdal.PopErrorHandler()
+        gdal.SetConfigOption("CPL_DEBUG", None)
+
+
+def auxiliares(registro):
+    """Sondagens a arquivos vizinhos da cena (.aux.xml, .ovr, .msk, ...)."""
+    return [m for m in registro["mensagens"] if "GetFileSize" in m and ".tif)" not in m]
+
+
+def poligono_da_cena(poligono_de_pixels, col):
+    with ambiente_gdal():
+        return poligono_de_pixels(URL_206_133, col, 20000, col + 2500, 22500)
+
+
+def test_busca_real_encontra_cena_206_133():
+    cenas = buscar_cenas((-47.95, -15.85, -47.9, -15.8), datetime.date(2026, 9, 1),
+                         datetime.date(2026, 9, 30), baixar)
+    assert ID_206_133 in [c.id for c in cenas]
+
+
+@pytest.mark.parametrize("resolucao, coluna", [(8, 10000), (4, 15000)])
+def test_recorte_baixa_proximo_da_estimativa(poligono_de_pixels, tmp_path, resolucao, coluna):
+    poligono = poligono_da_cena(poligono_de_pixels, coluna)
+    with ambiente_gdal():
+        estimado = volume_bytes(URL_206_133, poligono, resolucao)
+    with trafego() as registro:
+        recortar_mosaicar([URL_206_133], poligono, 32723, resolucao, str(tmp_path / "s.tif"))
+    print(f"{resolucao} m: estimado {estimado / 1024**2:.1f} MB, baixado {registro['bytes'] / 1024**2:.1f} MB")
+    assert registro["bytes"] <= 1.5 * estimado + CABECALHO
+
+
+def test_opcoes_por_thread_valem_no_warp(poligono_de_pixels, tmp_path):
+    poligono = poligono_da_cena(poligono_de_pixels, 30000)
+    # Controle: sem EMPTY_DIR, listar os arquivos da cena sonda dezenas de auxiliares.
+    with trafego() as controle:
+        gdal.Open(URL_206_133).GetFileList()
+    assert len(auxiliares(controle)) > 10
+
+    with trafego() as registro:
+        recortar_mosaicar([URL_206_133], poligono, 32723, 8, str(tmp_path / "s.tif"))
+    assert auxiliares(registro) == []
+
+
+def test_proxy_por_thread_vale_no_warp(poligono_de_pixels, tmp_path):
+    # Se as opções por thread não chegassem ao Warp, o proxy inválido seria ignorado.
+    poligono = poligono_da_cena(poligono_de_pixels, 35000)
+    gdal.VSICurlClearCache()
+    with ambiente_gdal(proxy="127.0.0.1:9"):
+        with pytest.raises(RuntimeError, match="INPE"):
+            recortar_mosaicar([URL_206_133], poligono, 32723, 8, str(tmp_path / "s.tif"))

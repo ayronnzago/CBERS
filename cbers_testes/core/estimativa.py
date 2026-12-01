@@ -19,7 +19,7 @@ def epsg_da_cena(caminho: str) -> int:
     return int(gdal.Open(caminho).GetSpatialRef().GetAuthorityCode(None))
 
 
-def _envelope_na_cena(ds: gdal.Dataset, poligono_wkt: str) -> tuple[float, float, float, float]:
+def envelope_na_cena(ds: gdal.Dataset, poligono_wkt: str) -> tuple[float, float, float, float]:
     wgs84 = osr.SpatialReference()
     wgs84.ImportFromEPSG(4326)
     srs_cena = ds.GetSpatialRef().Clone()
@@ -39,7 +39,7 @@ def volume_bytes(caminho: str, poligono_wkt: str, resolucao: int) -> int:
     x0, dx, _, y0, _, dy = ds.GetGeoTransform()
     fator_x = ds.RasterXSize / banda.XSize
     fator_y = ds.RasterYSize / banda.YSize
-    min_x, max_x, min_y, max_y = _envelope_na_cena(ds, poligono_wkt)
+    min_x, max_x, min_y, max_y = envelope_na_cena(ds, poligono_wkt)
 
     col0 = max(0, math.floor((min_x - x0) / dx / fator_x))
     col1 = min(banda.XSize - 1, math.floor((max_x - x0) / dx / fator_x))

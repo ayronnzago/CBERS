@@ -39,13 +39,38 @@ def cena_sintetica(tmp_path):
             banda.SetNoDataValue(0)
             banda.WriteArray(dados)
         ds.BuildOverviews("NEAREST", [2, 4])
+        # valores_overview=None mantém as overviews calculadas a partir dos dados.
         for i in range(1, 4):
-            for nivel, valor_ov in enumerate(valores_overview):
+            for nivel, valor_ov in enumerate(valores_overview or ()):
                 ds.GetRasterBand(i).GetOverview(nivel).Fill(valor_ov)
         ds = None
         return caminho
 
     return criar
+
+
+def _srs(epsg):
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(epsg)
+    srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    return srs
+
+
+def wkt_para_4326(wkt, epsg):
+    """Converte um WKT em coordenadas do EPSG dado para EPSG:4326 (lon/lat)."""
+    geom = ogr.CreateGeometryFromWkt(wkt)
+    geom.Transform(osr.CoordinateTransformation(_srs(epsg), _srs(4326)))
+    return geom.ExportToWkt()
+
+
+def ponto_utm(lon, lat, epsg):
+    """Coordenadas UTM (x, y) de um ponto lon/lat."""
+    x, y, _ = osr.CoordinateTransformation(_srs(4326), _srs(epsg)).TransformPoint(lon, lat)
+    return x, y
+
+
+def retangulo_wkt(xa, ya, xb, yb):
+    return f"POLYGON(({xa} {ya}, {xb} {ya}, {xb} {yb}, {xa} {yb}, {xa} {ya}))"
 
 
 @pytest.fixture
@@ -55,17 +80,8 @@ def poligono_de_pixels():
     def criar(caminho, col0, lin0, col1, lin1):
         ds = gdal.Open(caminho)
         x0, dx, _, y0, _, dy = ds.GetGeoTransform()
-        origem = ds.GetSpatialRef().Clone()
-        origem.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-        destino = osr.SpatialReference()
-        destino.ImportFromEPSG(4326)
-        destino.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-        xa, xb = x0 + col0 * dx, x0 + col1 * dx
-        ya, yb = y0 + lin0 * dy, y0 + lin1 * dy
-        geom = ogr.CreateGeometryFromWkt(
-            f"POLYGON(({xa} {ya}, {xb} {ya}, {xb} {yb}, {xa} {yb}, {xa} {ya}))"
-        )
-        geom.Transform(osr.CoordinateTransformation(origem, destino))
-        return geom.ExportToWkt()
+        epsg = int(ds.GetSpatialRef().GetAuthorityCode(None))
+        wkt = retangulo_wkt(x0 + col0 * dx, y0 + lin0 * dy, x0 + col1 * dx, y0 + lin1 * dy)
+        return wkt_para_4326(wkt, epsg)
 
     return criar
