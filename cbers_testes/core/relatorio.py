@@ -1,5 +1,6 @@
 """Textos do log e metadados do GeoTIFF: num EIA a data da imagem é obrigatória."""
 
+from .estimativa import formatar_tempo, formatar_volume
 from .nuvem import descricao_nuvem
 from .selecao import Candidata
 from .stac import descricao_cena
@@ -38,3 +39,10 @@ def metadados_do_mosaico(escolhidas: list[Candidata], resolucao: int) -> dict[st
         "CBERS_RESOLUCAO_M": str(resolucao),
         "TIFFTAG_IMAGEDESCRIPTION": f"CBERS-4A WPM (INPE), {resolucao} m: cenas {resumo}. {CITACAO}",
     }
+
+
+def texto_confirmacao(escolhidas: list[Candidata], volume: int, segundos_estimados: float) -> str:
+    """Pergunta da janela antes de baixar (tempo estimado acima do limite)."""
+    cenas = "\n".join(f"  {descricao_cena(c.cena)} · {descricao_nuvem(c.nuvem)}" for c in escolhidas)
+    return (f"Volume estimado: {formatar_volume(volume)}; tempo estimado: "
+            f"{formatar_tempo(segundos_estimados)} (aproximado).\nCenas:\n{cenas}\n\nSeguir?")

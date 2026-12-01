@@ -1,6 +1,12 @@
 import datetime
 
-from cbers_testes.core.relatorio import CITACAO, aviso_descoberta, linha_da_cena, metadados_do_mosaico
+from cbers_testes.core.relatorio import (
+    CITACAO,
+    aviso_descoberta,
+    linha_da_cena,
+    metadados_do_mosaico,
+    texto_confirmacao,
+)
 from cbers_testes.core.selecao import Candidata
 from cbers_testes.core.stac import Cena
 
@@ -35,3 +41,15 @@ def test_metadados_do_mosaico_com_cenas_e_datas():
     assert metadados["CBERS_RESOLUCAO_M"] == "2"
     assert metadados["TIFFTAG_IMAGEDESCRIPTION"] == (
         "CBERS-4A WPM (INPE), 2 m: cenas 2026-09-24 206/133; 2026-09-19 207/133. " + CITACAO)
+
+
+def test_texto_de_confirmacao_tem_volume_tempo_cenas_e_datas():
+    escolhidas = [candidata(24, "206/133", 0.0, 0.92), candidata(19, "207/133", None, 0.19)]
+    texto = texto_confirmacao(escolhidas, 3 * 1024**3, 1500)
+    assert texto == (
+        "Volume estimado: ~3,0 GB; tempo estimado: ~25 min (aproximado).\n"
+        "Cenas:\n"
+        "  24/09/2026 (órbita/ponto 206/133) · nuvem 0 % (cena inteira)\n"
+        "  19/09/2026 (órbita/ponto 207/133) · nuvem: indisponível\n\n"
+        "Seguir?"
+    )
