@@ -42,9 +42,17 @@ def test_graus_com_prj_utm_gera_erro_claro(tmp_path):
         preparar_arquivo(shp)
 
 
-def test_fora_do_brasil_gera_erro_claro():
-    with pytest.raises(ValueError, match="fora do Brasil"):
-        preparar_poligono([retangulo_wkt(10, 45, 11, 46)], srs_wkt_de(4326), "europa")
+@pytest.mark.parametrize("wkt", [retangulo_wkt(10, 45, 11, 46), retangulo_wkt(-31.0, -10.0, -30.9, -9.9)],
+                         ids=["Europa", "leste da coleção"])
+def test_fora_da_colecao_gera_erro_claro(wkt):
+    # A coleção vai até -33,98 de longitude; -31 é oceano fora dela.
+    with pytest.raises(ValueError, match="fora da área coberta pela coleção"):
+        preparar_poligono([wkt], srs_wkt_de(4326), "fora")
+
+
+def test_pais_vizinho_dentro_da_colecao_e_aceito():
+    # A coleção cobre partes de países vizinhos (ex.: Assunção, Paraguai).
+    assert preparar_poligono([retangulo_wkt(-57.6, -25.3, -57.5, -25.2)], srs_wkt_de(4326), "py").wkt
 
 
 def kml_misto(tmp_path, nome_arquivo):

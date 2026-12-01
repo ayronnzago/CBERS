@@ -8,8 +8,10 @@ from dataclasses import dataclass
 
 from osgeo import gdal, ogr, osr
 
-# lon/lat mínimos e máximos; fora disso o SRC da camada provavelmente está errado.
-BRASIL = (-75.0, -35.0, -28.0, 7.0)
+# Extensão da coleção CB4A-WPM-PCA-FUSED-1, tirada do STAC da coleção (extent.spatial.bbox),
+# conferida em 2026-12-01. Inclui partes de países vizinhos.
+# Polígono fora dela: sem imagem possível, ou SRC da camada errado.
+EXTENSAO_COLECAO = (-74.90461, -34.574367, -33.983062, 6.02882)
 # Um polígono "projetado" menor que isso, com números de graus, é graus com .prj errado.
 AREA_MINIMA_PROJETADA_M2 = 1_000_000
 
@@ -62,12 +64,13 @@ def _conferir_unidades(uniao: ogr.Geometry, srs: osr.SpatialReference, nome: str
         )
 
 
-def _conferir_brasil(uniao_4326: ogr.Geometry, nome: str) -> None:
+def _conferir_extensao(uniao_4326: ogr.Geometry, nome: str) -> None:
     min_x, max_x, min_y, max_y = uniao_4326.GetEnvelope()
-    oeste, sul, leste, norte = BRASIL
+    oeste, sul, leste, norte = EXTENSAO_COLECAO
     if max_x < oeste or min_x > leste or max_y < sul or min_y > norte:
         raise ValueError(
-            f"O polígono da camada '{nome}' fica fora do Brasil (extensão em graus: "
+            f"O polígono da camada '{nome}' fica fora da área coberta pela coleção "
+            f"CBERS-4A WPM do INPE (extensão em graus: "
             f"{min_x:.4f}, {min_y:.4f} a {max_x:.4f}, {max_y:.4f}). Confira o SRC da camada."
         )
 
@@ -102,7 +105,7 @@ def preparar_poligono(geometrias_wkt: list[str], srs_wkt: str | None, nome: str)
     srs = _srs(srs_wkt)
     _conferir_unidades(uniao, srs, nome)
     uniao.Transform(osr.CoordinateTransformation(srs, _srs(osr.SRS_WKT_WGS84_LAT_LONG)))
-    _conferir_brasil(uniao, nome)
+    _conferir_extensao(uniao, nome)
 
     avisos = []
     if ignoradas:
