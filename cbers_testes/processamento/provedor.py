@@ -1,5 +1,7 @@
 from qgis.core import QgsProcessingProvider
+from qgis.PyQt.QtGui import QIcon
 
+from .. import CAMINHO_ICONE
 from .algoritmo_recortar import AlgoritmoRecortarMosaicar
 
 
@@ -9,6 +11,9 @@ class ProvedorCbers(QgsProcessingProvider):
 
     def name(self):
         return "CBERS-4A WPM (INPE)"
+
+    def icon(self):
+        return QIcon(CAMINHO_ICONE)
 
     def loadAlgorithms(self):
         self.addAlgorithm(AlgoritmoRecortarMosaicar())

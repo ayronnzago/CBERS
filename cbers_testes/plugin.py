@@ -5,7 +5,9 @@ except ImportError:
     from qgis.PyQt.QtGui import QAction
 
 from qgis.core import QgsApplication
+from qgis.PyQt.QtGui import QIcon
 
+from . import CAMINHO_ICONE
 from .janela.janela_cbers import JanelaCbers
 from .processamento.provedor import ProvedorCbers
 
@@ -23,7 +25,7 @@ class CbersPlugin:
     def initGui(self):
         self.provedor = ProvedorCbers()
         QgsApplication.processingRegistry().addProvider(self.provedor)
-        self.acao = QAction(NOME, self.iface.mainWindow())
+        self.acao = QAction(QIcon(CAMINHO_ICONE), NOME, self.iface.mainWindow())
         self.acao.triggered.connect(self.run)
         self.iface.addToolBarIcon(self.acao)
         self.iface.addPluginToMenu(MENU, self.acao)
