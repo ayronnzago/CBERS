@@ -85,3 +85,41 @@ def poligono_de_pixels():
         return wkt_para_4326(wkt, epsg)
 
     return criar
+
+
+def gravar_vetor(caminho, driver, camadas, srs_wkt=None):
+    """Grava um arquivo vetorial de teste. camadas: {nome: [wkt, ...]} (WKT nas coordenadas do SRC)."""
+    ds = ogr.GetDriverByName(driver).CreateDataSource(str(caminho))
+    srs = None
+    if srs_wkt:
+        srs = osr.SpatialReference()
+        srs.ImportFromWkt(srs_wkt)
+        srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    for nome, wkts in camadas.items():
+        camada = ds.CreateLayer(nome, srs, ogr.wkbUnknown)
+        for wkt in wkts:
+            feicao = ogr.Feature(camada.GetLayerDefn())
+            feicao.SetGeometry(ogr.CreateGeometryFromWkt(wkt))
+            camada.CreateFeature(feicao)
+    ds = None
+    return str(caminho)
+
+
+def srs_wkt_de(epsg):
+    return _srs(epsg).ExportToWkt()
+
+
+def envelope(wkt):
+    """(min_x, min_y, max_x, max_y) de um WKT."""
+    x0, x1, y0, y1 = ogr.CreateGeometryFromWkt(wkt).GetEnvelope()
+    return x0, y0, x1, y1
+
+
+@pytest.fixture(scope="session")
+def qgis_app():
+    """QGIS sem interface, para testar a leitura de camadas como o plugin faz."""
+    from qgis.core import QgsApplication
+
+    app = QgsApplication([], False)
+    app.initQgis()
+    return app
