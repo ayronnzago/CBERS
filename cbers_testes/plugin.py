@@ -4,8 +4,9 @@ except ImportError:
     # No Qt6 o QAction mudou para QtGui.
     from qgis.PyQt.QtGui import QAction
 
-from qgis.core import Qgis, QgsApplication
+from qgis.core import QgsApplication
 
+from .janela.janela_cbers import JanelaCbers
 from .processamento.provedor import ProvedorCbers
 
 NOME = "CBERS-4A WPM (INPE)"
@@ -17,6 +18,7 @@ class CbersPlugin:
         self.iface = iface
         self.acao = None
         self.provedor = None
+        self.janela = None
 
     def initGui(self):
         self.provedor = ProvedorCbers()
@@ -25,8 +27,20 @@ class CbersPlugin:
         self.acao.triggered.connect(self.run)
         self.iface.addToolBarIcon(self.acao)
         self.iface.addPluginToMenu(MENU, self.acao)
+        # Ao fechar o QGIS, cancela as tarefas da janela antes que ela seja destruída.
+        QgsApplication.instance().aboutToQuit.connect(self._encerrar_janela)
+
+    def _encerrar_janela(self):
+        if self.janela is not None:
+            self.janela.encerrar()
+            self.janela = None
 
     def unload(self):
+        try:
+            QgsApplication.instance().aboutToQuit.disconnect(self._encerrar_janela)
+        except (TypeError, RuntimeError):
+            pass  # já desligado
+        self._encerrar_janela()
         if self.provedor is not None:
             QgsApplication.processingRegistry().removeProvider(self.provedor)
             self.provedor = None
@@ -37,6 +51,8 @@ class CbersPlugin:
             self.acao = None
 
     def run(self):
-        self.iface.messageBar().pushMessage(
-            "CBERS", "plugin carregado", level=Qgis.MessageLevel.Info
-        )
+        if self.janela is None:
+            self.janela = JanelaCbers(self.iface.mainWindow())
+        self.janela.show()
+        self.janela.raise_()
+        self.janela.activateWindow()
