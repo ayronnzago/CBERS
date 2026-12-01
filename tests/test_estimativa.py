@@ -1,7 +1,7 @@
 import pytest
 from osgeo import gdal
 
-from cbers4a_wpm.core.estimativa import (
+from cbers4a_recorte_mosaico.core.estimativa import (
     epsg_da_cena,
     formatar_tempo,
     formatar_volume,

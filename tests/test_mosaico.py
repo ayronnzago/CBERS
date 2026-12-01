@@ -5,7 +5,7 @@ import pytest
 from osgeo import gdal
 
 from conftest import ORIGEM_206_133, ponto_utm, retangulo_wkt, wkt_para_4326
-from cbers4a_wpm.core.mosaico import conferir_resultado, fracao_sem_dados, recortar_mosaicar
+from cbers4a_recorte_mosaico.core.mosaico import conferir_resultado, fracao_sem_dados, recortar_mosaicar
 
 X0, Y0 = ORIGEM_206_133
 JANELA = (600, 600, 1400, 1400)
@@ -219,7 +219,7 @@ def test_fracao_sem_dados_de_arquivo_grande_usa_versao_reduzida(cena_sintetica, 
                                                                  monkeypatch):
     # Arquivo "grande" (limite baixado para o teste): a conta usa a overview interna, não a
     # resolução cheia. Zerar só a resolução cheia não pode mudar o resultado.
-    monkeypatch.setattr("cbers4a_wpm.core.mosaico.LADO_MAXIMO_CONTAGEM", 256)
+    monkeypatch.setattr("cbers4a_recorte_mosaico.core.mosaico.LADO_MAXIMO_CONTAGEM", 256)
     cena = cena_sintetica(valor=10)
     poligono = poligono_de_pixels(cena, *JANELA)
     recortar_mosaicar([cena], poligono, 32723, 2, saida)  # 800 x 800 px, com overviews

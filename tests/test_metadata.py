@@ -1,7 +1,7 @@
 import configparser
 from pathlib import Path
 
-METADATA = Path(__file__).parent.parent / "cbers4a_wpm" / "metadata.txt"
+METADATA = Path(__file__).parent.parent / "cbers4a_recorte_mosaico" / "metadata.txt"
 
 
 def test_metadata_le_com_configparser_padrao_como_o_plugins_qgis_org():

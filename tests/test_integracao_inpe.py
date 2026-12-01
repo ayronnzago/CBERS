@@ -10,14 +10,14 @@ from pathlib import Path
 import pytest
 from osgeo import gdal
 
-from cbers4a_wpm.core.area_imagem import area_com_imagem
-from cbers4a_wpm.core.estimativa import volume_bytes
-from cbers4a_wpm.core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
-from cbers4a_wpm.core.geometria import bbox, cobertura_real, filtrar_que_intersectam
-from cbers4a_wpm.core.mosaico import recortar_mosaicar
-from cbers4a_wpm.core.nuvem import buscar_nuvens
-from cbers4a_wpm.core.selecao import avaliar, selecionar
-from cbers4a_wpm.core.stac import buscar_cenas
+from cbers4a_recorte_mosaico.core.area_imagem import area_com_imagem
+from cbers4a_recorte_mosaico.core.estimativa import volume_bytes
+from cbers4a_recorte_mosaico.core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
+from cbers4a_recorte_mosaico.core.geometria import bbox, cobertura_real, filtrar_que_intersectam
+from cbers4a_recorte_mosaico.core.mosaico import recortar_mosaicar
+from cbers4a_recorte_mosaico.core.nuvem import buscar_nuvens
+from cbers4a_recorte_mosaico.core.selecao import avaliar, selecionar
+from cbers4a_recorte_mosaico.core.stac import buscar_cenas
 
 pytestmark = pytest.mark.rede
 

@@ -3,7 +3,7 @@ import threading
 import pytest
 from osgeo import gdal, ogr, osr
 
-from cbers4a_wpm.core.gdal_ambiente import OPCOES_VSICURL, ambiente_gdal, caminho_vsicurl
+from cbers4a_recorte_mosaico.core.gdal_ambiente import OPCOES_VSICURL, ambiente_gdal, caminho_vsicurl
 
 
 def estado():

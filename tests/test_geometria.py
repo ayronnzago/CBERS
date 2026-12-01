@@ -2,14 +2,14 @@ import datetime
 
 import pytest
 
-from cbers4a_wpm.core.geometria import (
+from cbers4a_recorte_mosaico.core.geometria import (
     bbox,
     cobertura,
     epsg_saida,
     epsg_sirgas,
     filtrar_que_intersectam,
 )
-from cbers4a_wpm.core.stac import Cena
+from cbers4a_recorte_mosaico.core.stac import Cena
 
 
 def retangulo_wkt(x0, y0, x1, y1):

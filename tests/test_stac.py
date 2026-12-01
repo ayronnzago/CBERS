@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from cbers4a_wpm.core.stac import (
+from cbers4a_recorte_mosaico.core.stac import (
     COLECAO,
     URL_STAC,
     buscar_cenas,

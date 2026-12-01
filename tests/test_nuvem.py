@@ -2,7 +2,7 @@ import datetime
 import json
 from pathlib import Path
 
-from cbers4a_wpm.core.nuvem import (
+from cbers4a_recorte_mosaico.core.nuvem import (
     COLECAO_DGI,
     LIMITE_DGI,
     URL_DGI,
@@ -10,7 +10,7 @@ from cbers4a_wpm.core.nuvem import (
     descricao_nuvem,
     nuvem_da_cena,
 )
-from cbers4a_wpm.core.stac import Cena
+from cbers4a_recorte_mosaico.core.stac import Cena
 
 FIXTURE = Path(__file__).parent / "fixtures" / "dgi_busca.json"
 BBOX = (-48.29, -16.06, -47.3, -15.49)
