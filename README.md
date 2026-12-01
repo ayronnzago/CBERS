@@ -15,7 +15,8 @@ mosaico de várias cenas** num único GeoTIFF, lendo só a parte necessária de 
 
 ## Requisitos
 
-- QGIS 3.34 ou mais recente (testado no 3.34.8 LTR, Windows).
+- QGIS 3.34 (testado no 3.34.8 LTR, Windows). Versões mais novas, inclusive o QGIS 4, não foram
+  testadas.
 - Internet. Nada a instalar além do QGIS.
 
 ## Instalação
@@ -103,7 +104,8 @@ Num EIA a data da imagem é obrigatória. O arquivo leva nos metadados: `CBERS_C
   a opção para camadas sem SRC estiver para usar o SRC do projeto ou um SRC padrão, a camada
   chega ao plugin com esse SRC e o plugin não tem como perceber. Defina o SRC da camada antes.
 - **Proxy:** a busca usa a rede do QGIS (respeita o proxy configurado); a leitura das imagens
-  usa o GDAL, ao qual o plugin repassa o proxy do QGIS.
+  usa o GDAL, ao qual o plugin repassa só um proxy definido explicitamente no QGIS (endereço e
+  porta); o proxy do sistema não é repassado.
 
 ## Licença
 
