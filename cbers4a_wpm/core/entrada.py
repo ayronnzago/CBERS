@@ -88,6 +88,8 @@ def preparar_poligono(geometrias_wkt: list[str], srs_wkt: str | None, nome: str)
             ignoradas += 1
             continue
         geometria.FlattenTo2D()
+        # MultiSurface/CurvePolygon (comuns em GeoPackage) viram polígonos lineares.
+        geometria = geometria.GetLinearGeometry()
         partes, n = _separar(geometria)
         ignoradas += n
         for parte in partes:
@@ -104,7 +106,11 @@ def preparar_poligono(geometrias_wkt: list[str], srs_wkt: str | None, nome: str)
 
     srs = _srs(srs_wkt)
     _conferir_unidades(uniao, srs, nome)
-    uniao.Transform(osr.CoordinateTransformation(srs, _srs(osr.SRS_WKT_WGS84_LAT_LONG)))
+    if uniao.Transform(osr.CoordinateTransformation(srs, _srs(osr.SRS_WKT_WGS84_LAT_LONG))) != 0:
+        raise ValueError(
+            f"Não foi possível converter o polígono da camada '{nome}' do SRC {srs.GetName()} para "
+            "WGS 84 (EPSG:4326). Confira o SRC da camada."
+        )
     _conferir_extensao(uniao, nome)
 
     avisos = []

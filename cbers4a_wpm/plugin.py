@@ -11,7 +11,7 @@ from . import CAMINHO_ICONE
 from .janela.janela_cbers import JanelaCbers
 from .processamento.provedor import ProvedorCbers
 
-NOME = "CBERS-4A WPM (INPE)"
+NOME = "CBERS-4A Recorte e Mosaico"
 MENU = "&" + NOME
 
 

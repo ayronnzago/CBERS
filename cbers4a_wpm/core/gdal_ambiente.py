@@ -4,7 +4,7 @@ O estado do GDAL é compartilhado com o QGIS e com outros plugins: tudo o que é
 aqui é restaurado ao sair do bloco, mesmo em caso de erro.
 """
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 from osgeo import gdal, ogr, osr
 
@@ -27,23 +27,21 @@ def ambiente_gdal(proxy: str | None = None, proxy_usuario_senha: str | None = No
     if proxy_usuario_senha:
         opcoes["GDAL_HTTP_PROXYUSERPWD"] = proxy_usuario_senha
 
-    # Opções por thread: não afetam o QGIS na thread principal enquanto a tarefa roda.
+    # Opções e exceções por thread: não afetam o QGIS na thread principal nem outras tarefas
+    # que rodam ao mesmo tempo (UseExceptions() é global e vazava entre tarefas sobrepostas).
     anteriores = {k: gdal.GetThreadLocalConfigOption(k) for k in opcoes}
-    excecoes = [m.GetUseExceptions() for m in MODULOS]
-    try:
+    with ExitStack() as pilha:
         for modulo in MODULOS:
-            modulo.UseExceptions()
-        for chave, valor in opcoes.items():
-            gdal.SetThreadLocalConfigOption(chave, valor)
-        yield
-    finally:
-        for chave, valor in anteriores.items():
-            gdal.SetThreadLocalConfigOption(chave, valor)
-        for modulo, ligado in zip(MODULOS, excecoes):
-            if ligado:
-                modulo.UseExceptions()
-            else:
-                modulo.DontUseExceptions()
+            pilha.enter_context(modulo.ExceptionMgr(useExceptions=True))
+        # GDAL 3.9: um erro já capturado dentro do bloco seria relançado na saída do ExceptionMgr.
+        pilha.callback(gdal.ErrorReset)
+        try:
+            for chave, valor in opcoes.items():
+                gdal.SetThreadLocalConfigOption(chave, valor)
+            yield
+        finally:
+            for chave, valor in anteriores.items():
+                gdal.SetThreadLocalConfigOption(chave, valor)
 
 
 def caminho_vsicurl(url: str) -> str:

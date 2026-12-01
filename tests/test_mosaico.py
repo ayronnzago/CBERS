@@ -5,7 +5,7 @@ import pytest
 from osgeo import gdal
 
 from conftest import ORIGEM_206_133, ponto_utm, retangulo_wkt, wkt_para_4326
-from cbers4a_wpm.core.mosaico import fracao_sem_dados, recortar_mosaicar
+from cbers4a_wpm.core.mosaico import conferir_resultado, fracao_sem_dados, recortar_mosaicar
 
 X0, Y0 = ORIGEM_206_133
 JANELA = (600, 600, 1400, 1400)
@@ -213,3 +213,35 @@ def test_fracao_sem_dados_conta_falta_no_interior(cena_sintetica, poligono_de_pi
         banda.WriteArray(dados)
     ds = None
     assert fracao_sem_dados(saida, poligono) == pytest.approx(0.0156, abs=0.001)
+
+
+def test_fracao_sem_dados_de_arquivo_grande_usa_versao_reduzida(cena_sintetica, poligono_de_pixels, saida,
+                                                                 monkeypatch):
+    # Arquivo "grande" (limite baixado para o teste): a conta usa a overview interna, não a
+    # resolução cheia. Zerar só a resolução cheia não pode mudar o resultado.
+    monkeypatch.setattr("cbers4a_wpm.core.mosaico.LADO_MAXIMO_CONTAGEM", 256)
+    cena = cena_sintetica(valor=10)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida)  # 800 x 800 px, com overviews
+    ds = gdal.Open(saida, gdal.GA_Update)
+    for i in range(1, 4):
+        ds.GetRasterBand(i).Fill(0)  # só a resolução cheia; as overviews continuam com imagem
+    ds = None
+    assert fracao_sem_dados(saida, poligono) == pytest.approx(0, abs=0.01)
+
+
+def test_conferir_resultado_apaga_saida_sem_imagem(cena_sintetica, poligono_de_pixels, saida):
+    cena = cena_sintetica(dados=np.zeros((2048, 2048), dtype=np.uint8), valores_overview=None)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida)
+    with pytest.raises(ValueError, match="Nenhuma cena com imagem dentro do polígono"):
+        conferir_resultado(saida, poligono)
+    assert not os.path.exists(saida)
+
+
+def test_conferir_resultado_devolve_a_fracao(cena_sintetica, poligono_de_pixels, saida):
+    cena = cena_sintetica(valor=10)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida)
+    assert conferir_resultado(saida, poligono) == pytest.approx(0, abs=0.001)
+    assert os.path.exists(saida)

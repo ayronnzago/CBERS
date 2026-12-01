@@ -10,7 +10,7 @@ class ProvedorCbers(QgsProcessingProvider):
         return "cbers"
 
     def name(self):
-        return "CBERS-4A WPM (INPE)"
+        return "CBERS-4A Recorte e Mosaico"
 
     def icon(self):
         return QIcon(CAMINHO_ICONE)

@@ -1,11 +1,17 @@
-# CBERS-4A WPM (INPE) — plugin para QGIS
+# CBERS-4A Recorte e Mosaico — plugin para QGIS
 
-Plugin não oficial que busca imagens **CBERS-4A WPM fusionadas (RGB, 2 m)** no catálogo STAC
+Plugin que busca imagens **CBERS-4A WPM fusionadas (RGB, 2 m)** no catálogo STAC
 do INPE, **recorta pelo seu polígono**, **mosaica** as cenas e grava um **GeoTIFF**, lendo só a
 parte de cada cena que cobre o polígono (cada cena inteira tem ~5,9 GB).
 
-Dados: INPE — CBERS-4A/WPM, coleção `CB4A-WPM-PCA-FUSED-1`, licença **CC BY 4.0**. Cite o INPE
-ao usar as imagens.
+**Plugin independente; não é um produto oficial do INPE. Usa dados públicos do INPE (CC BY 4.0).**
+Dados: INPE — CBERS-4A/WPM, coleção `CB4A-WPM-PCA-FUSED-1`. Cite o INPE ao usar as imagens.
+
+## Plugins relacionados
+
+Há outros plugins para imagens CBERS-4A no QGIS, como o **CBERS-4A WPM Explorer** (LAPIG) e o
+**CBERS AutoSelect**. Este plugin tem outro foco: **recorta as cenas pelo seu polígono e monta o
+mosaico de várias cenas** num único GeoTIFF, lendo só a parte necessária de cada cena.
 
 ## Requisitos
 
@@ -19,7 +25,7 @@ ZIP*, escolha `cbers4a_wpm-0.1.0.zip` e clique em *Instalar complemento*.
 
 ## Como usar a janela
 
-Clique no botão **CBERS-4A WPM (INPE)** da barra de complementos. A janela não trava o QGIS.
+Clique no botão **CBERS-4A Recorte e Mosaico** da barra de complementos. A janela não trava o QGIS.
 
 1. **Polígono:** escolha uma camada de polígonos do projeto (shapefile, GeoPackage, KML/KMZ ou
    camada desenhada). Marque *Só feições selecionadas* se quiser usar só a seleção.
@@ -37,7 +43,7 @@ Clique no botão **CBERS-4A WPM (INPE)** da barra de complementos. A janela não
 
 ## Uso pelo Processing
 
-*Caixa de Ferramentas › CBERS-4A WPM (INPE) › Recortar e mosaicar cenas*
+*Caixa de Ferramentas › CBERS-4A Recorte e Mosaico › Recortar e mosaicar cenas*
 (`cbers:recortar_mosaicar`), também no Modelador, em lote e em `processing.run`:
 
 ```python
@@ -82,7 +88,12 @@ Num EIA a data da imagem é obrigatória. O arquivo leva nos metadados: `CBERS_C
   reamostrar; a diferença para o WGS 84 é inferior a 1 m, bem abaixo da precisão de
   posicionamento da imagem.
 - **% sem imagem:** a faixa de 1 pixel do contorno do polígono fica fora da conta (ali o recorte
-  pode zerar pixels que têm imagem).
+  pode zerar pixels que têm imagem). Em mosaicos grandes (mais de 2048 pixels de lado), a conta é
+  feita numa versão reduzida do próprio arquivo, para não carregar tudo na memória. Um resultado
+  todo sem imagem é apagado e vira erro.
+- **Cancelar na fase final:** depois do download, o plugin monta as versões reduzidas (pirâmides)
+  do arquivo de saída; nessa fase o *Cancelar* não age, e em saídas grandes ela pode levar alguns
+  minutos.
 - **Polígono de entrada:** shapefile com datum antigo (SAD69, Córrego Alegre) é transformado;
   coordenadas em graus com `.prj` projetado, ou polígono fora da área da coleção, param com
   mensagem clara; KML/KMZ usa os polígonos de todas as pastas; geometrias inválidas são

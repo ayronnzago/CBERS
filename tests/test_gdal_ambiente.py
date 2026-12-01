@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from osgeo import gdal, ogr, osr
 
@@ -39,3 +41,45 @@ def test_ambiente_aplica_proxy():
 def test_caminho_vsicurl():
     assert caminho_vsicurl("https://x/a.tif") == "/vsicurl/https://x/a.tif"
     assert caminho_vsicurl("C:/dados/a.tif") == "C:/dados/a.tif"
+
+
+def test_excecoes_ficam_na_thread_e_nao_vazam_entre_tarefas_sobrepostas():
+    # Duas tarefas do QGIS sobrepostas: A entra, B entra, A sai, B usa o GDAL, B sai.
+    a_dentro, b_dentro, a_saiu = threading.Event(), threading.Event(), threading.Event()
+    visto = {}
+    estado_principal = [None]
+
+    def tarefa_a():
+        with ambiente_gdal():
+            a_dentro.set()
+            b_dentro.wait(5)
+        a_saiu.set()
+
+    def tarefa_b():
+        a_dentro.wait(5)
+        with ambiente_gdal():
+            b_dentro.set()
+            a_saiu.wait(5)
+            visto["b_depois_que_a_saiu"] = gdal.GetUseExceptions()
+            visto["principal_durante"] = estado_principal[0]
+
+    antes = (gdal.GetUseExceptions(), ogr.GetUseExceptions(), osr.GetUseExceptions())
+    threads = [threading.Thread(target=tarefa_a), threading.Thread(target=tarefa_b)]
+    for t in threads:
+        t.start()
+    a_dentro.wait(5)
+    estado_principal[0] = gdal.GetUseExceptions()
+    for t in threads:
+        t.join(10)
+    assert visto["b_depois_que_a_saiu"] == 1  # B continua com exceções até sair
+    assert estado_principal[0] == antes[0]    # a linha principal (QGIS) não é afetada
+    assert (gdal.GetUseExceptions(), ogr.GetUseExceptions(), osr.GetUseExceptions()) == antes
+
+
+def test_excecao_capturada_dentro_do_bloco_nao_vaza_na_saida():
+    with ambiente_gdal():
+        try:
+            gdal.Open("C:/nao/existe.tif")
+        except RuntimeError:
+            pass
+    assert gdal.GetUseExceptions() == 0

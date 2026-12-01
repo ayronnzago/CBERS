@@ -5,6 +5,7 @@ from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingException,
     QgsProcessingFeatureSourceDefinition,
+    QgsProcessingOutputNumber,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterDateTime,
     QgsProcessingParameterDefinition,
@@ -20,7 +21,7 @@ from ..core.area_imagem import area_com_imagem
 from ..core.estimativa import epsg_da_cena, formatar_tempo, formatar_volume, segundos, tempo_restante, volume_bytes
 from ..core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
 from ..core.geometria import epsg_saida, epsg_sirgas
-from ..core.mosaico import RESOLUCOES, fracao_sem_dados, recortar_mosaicar
+from ..core.mosaico import RESOLUCOES, conferir_resultado, recortar_mosaicar
 from ..core.relatorio import CITACAO, aviso_descoberta, linha_da_cena, metadados_do_mosaico, percentual
 from ..core.selecao import buscar_candidatas, candidatas_de, selecionar, todas
 from ..core.stac import cena_por_id, descricao_cena
@@ -98,6 +99,7 @@ class AlgoritmoRecortarMosaicar(QgsProcessingAlgorithm):
             "VOLUME_MAXIMO_GB", "Volume máximo (GB; 0 = sem limite)",
             type=QgsProcessingParameterNumber.Type.Double, minValue=0, defaultValue=0)))
         self.addParameter(QgsProcessingParameterRasterDestination("OUTPUT", "Mosaico CBERS-4A"))
+        self.addOutput(QgsProcessingOutputNumber("SEM_IMAGEM", "Fração do polígono sem imagem (0 a 1)"))
 
     def processAlgorithm(self, parameters, context, feedback):
         try:
@@ -137,9 +139,20 @@ class AlgoritmoRecortarMosaicar(QgsProcessingAlgorithm):
             recortar_mosaicar(caminhos, wkt, epsg, resolucao, saida, rotulo,
                               self._progresso(feedback, segundos(volume)),
                               metadados_do_mosaico(selecao.escolhidas, resolucao))
-            feedback.pushInfo(f"Sem imagem dentro do polígono: {percentual(fracao_sem_dados(saida, wkt))}.")
+            sem_imagem = self._sem_imagem(saida, wkt, feedback)
         feedback.pushInfo(CITACAO)
-        return {"OUTPUT": saida}
+        return {"OUTPUT": saida, "SEM_IMAGEM": sem_imagem}
+
+    def _sem_imagem(self, saida, wkt, feedback):
+        """% sem imagem do resultado. Resultado todo vazio é apagado (ValueError sobe);
+        falha só nesta conta vira aviso, sem derrubar um mosaico já gravado."""
+        try:
+            fracao = conferir_resultado(saida, wkt)
+        except (RuntimeError, MemoryError) as erro:
+            feedback.pushWarning(f"Não foi possível calcular a % sem imagem dentro do polígono: {erro}")
+            return None
+        feedback.pushInfo(f"Sem imagem dentro do polígono: {percentual(fracao)}.")
+        return fracao
 
     def _poligono(self, parameters, context):
         fonte = self.parameterAsSource(parameters, "INPUT", context)

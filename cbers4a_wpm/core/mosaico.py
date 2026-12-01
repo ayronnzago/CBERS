@@ -7,6 +7,7 @@ As cenas entram da mais antiga para a mais recente: o Warp pinta na ordem, e o 0
 import os
 from typing import Callable
 
+import numpy as np
 from osgeo import gdal, ogr, osr
 
 from .estimativa import NIVEL_OVERVIEW
@@ -15,6 +16,9 @@ from .gdal_ambiente import ambiente_gdal
 RESOLUCOES = (2, 4, 8)
 OPCOES_CRIACAO = ["TILED=YES", "COMPRESS=DEFLATE", "PREDICTOR=2", "BIGTIFF=IF_SAFER"]
 MENOR_OVERVIEW_PX = 256
+# A % sem imagem de um arquivo maior que isto (lado) é contada numa overview interna dele,
+# para não carregar o mosaico inteiro na memória (município a 2 m: ~1,5 GB de pico).
+LADO_MAXIMO_CONTAGEM = 2048
 
 
 def _opcoes_corte(poligono_wkt: str) -> dict:
@@ -105,10 +109,30 @@ def _sem_contorno(dentro):
     return miolo if miolo.any() else dentro
 
 
+def _bandas_para_contagem(ds: gdal.Dataset) -> list:
+    """Bandas da resolução cheia, ou da maior overview que caiba em LADO_MAXIMO_CONTAGEM
+    (a menor overview, se nenhuma couber)."""
+    bandas = [ds.GetRasterBand(i) for i in range(1, ds.RasterCount + 1)]
+    if max(ds.RasterXSize, ds.RasterYSize) <= LADO_MAXIMO_CONTAGEM:
+        return bandas
+    n_overviews = bandas[0].GetOverviewCount()
+    if n_overviews == 0:
+        return bandas
+    for nivel in range(n_overviews):
+        overview = bandas[0].GetOverview(nivel)
+        if max(overview.XSize, overview.YSize) <= LADO_MAXIMO_CONTAGEM:
+            return [b.GetOverview(nivel) for b in bandas]
+    return [b.GetOverview(n_overviews - 1) for b in bandas]
+
+
 def fracao_sem_dados(saida: str, poligono_wkt: str) -> float:
     """Fração dos pixels dentro do polígono que ficaram 0 em todas as bandas no arquivo final."""
     with ambiente_gdal():
         ds = gdal.Open(saida)
+        bandas = _bandas_para_contagem(ds)
+        largura, altura = bandas[0].XSize, bandas[0].YSize
+        x0, dx, rx, y0, ry, dy = ds.GetGeoTransform()
+        fx, fy = ds.RasterXSize / largura, ds.RasterYSize / altura
         srs = ds.GetSpatialRef().Clone()
         srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         wgs84 = osr.SpatialReference()
@@ -122,13 +146,24 @@ def fracao_sem_dados(saida: str, poligono_wkt: str) -> float:
         feicao = ogr.Feature(camada.GetLayerDefn())
         feicao.SetGeometry(poligono)
         camada.CreateFeature(feicao)
-        mascara = gdal.GetDriverByName("MEM").Create("", ds.RasterXSize, ds.RasterYSize, 1, gdal.GDT_Byte)
-        mascara.SetGeoTransform(ds.GetGeoTransform())
+        mascara = gdal.GetDriverByName("MEM").Create("", largura, altura, 1, gdal.GDT_Byte)
+        mascara.SetGeoTransform((x0, dx * fx, rx, y0, ry, dy * fy))
         mascara.SetSpatialRef(srs)
         # Mesma regra do recorte: o pixel entra se o centro estiver dentro do polígono.
         gdal.RasterizeLayer(mascara, [1], camada, burn_values=[1])
 
         dentro = _sem_contorno(mascara.ReadAsArray().astype(bool))
-        com_dados = ds.ReadAsArray().any(axis=0)
+        com_dados = np.zeros((altura, largura), dtype=bool)
+        for banda in bandas:
+            com_dados |= banda.ReadAsArray() != 0
         total = dentro.sum()
         return float((dentro & ~com_dados).sum() / total) if total else 1.0
+
+
+def conferir_resultado(saida: str, poligono_wkt: str) -> float:
+    """% sem imagem do resultado; um resultado todo sem imagem é apagado e vira erro."""
+    fracao = fracao_sem_dados(saida, poligono_wkt)
+    if fracao >= 1:
+        _apagar(saida)
+        raise ValueError("Nenhuma cena com imagem dentro do polígono.")
+    return fracao

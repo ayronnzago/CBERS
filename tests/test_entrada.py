@@ -110,3 +110,25 @@ def test_utm_valido_transforma_para_4326():
     x, y = ponto_utm(-47.80, -15.80, 31983)
     resultado = preparar_poligono([retangulo_wkt(x, y, x + 2000, y + 2000)], srs_wkt_de(31983), "utm")
     assert envelope(resultado.wkt)[0] == pytest.approx(-47.80, abs=1e-6)
+
+
+def test_multisurface_de_geopackage_e_aceito():
+    # O QGIS entrega camadas GeoPackage do tipo MultiSurface assim, mesmo com polígonos retos.
+    anel = "(-47.80 -15.80, -47.78 -15.80, -47.78 -15.78, -47.80 -15.78, -47.80 -15.80)"
+    resultado = preparar_poligono([f"MultiSurface (Polygon ({anel}))"], srs_wkt_de(4326), "gpkg")
+    assert envelope(resultado.wkt) == pytest.approx((-47.80, -15.80, -47.78, -15.78))
+
+
+def test_curvepolygon_e_aceito_e_vira_linear():
+    circulo = "CURVEPOLYGON(CIRCULARSTRING(-47.80 -15.79, -47.79 -15.80, -47.78 -15.79, -47.79 -15.78, -47.80 -15.79))"
+    resultado = preparar_poligono([circulo], srs_wkt_de(4326), "curva")
+    geometria = ogr.CreateGeometryFromWkt(resultado.wkt)
+    assert geometria.GetGeometryName() in ("POLYGON", "MULTIPOLYGON")
+    assert envelope(resultado.wkt) == pytest.approx((-47.80, -15.80, -47.78, -15.78), abs=1e-4)
+
+
+def test_falha_ao_converter_o_src_gera_mensagem_de_src():
+    # x = 50 000 km está fora do domínio do UTM 23S: o PROJ não converte.
+    fora = retangulo_wkt(5e7, 1e6, 5.0001e7, 1.0001e6)
+    with pytest.raises(ValueError, match="Não foi possível converter o polígono"):
+        preparar_poligono([fora], srs_wkt_de(32723), "utm")

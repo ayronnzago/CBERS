@@ -48,14 +48,14 @@ from ..core.estimativa import (
 from ..core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
 from ..core.geometria import bbox, filtrar_que_intersectam
 from ..core.nuvem import descricao_nuvem
-from ..core.mosaico import RESOLUCOES, fracao_sem_dados
+from ..core.mosaico import RESOLUCOES
 from ..core.relatorio import CITACAO, aviso_descoberta, percentual, texto_confirmacao
 from ..core.selecao import candidatas_de, selecionar
 from ..core.stac import buscar_cenas, descricao_cena
 from ..processamento.entrada_qgis import caminho_kml, poligono_da_fonte
 from ..processamento.rede import baixar_qgis, proxy_para_gdal
 
-TITULO = "CBERS-4A WPM (INPE)"
+TITULO = "CBERS-4A Recorte e Mosaico"
 INICIO_DA_COLECAO = QDate(2023, 3, 2)
 TAMANHO_MINIATURA = 96
 PAPEL_CANDIDATA = Qt.ItemDataRole.UserRole
@@ -134,6 +134,8 @@ class JanelaCbers(QDialog):
         self._tarefa_busca = None
         self._tarefas_miniaturas = {}
         self._tarefas_estimativa = {}
+        # Cada busca ganha um número: resultados atrasados de uma busca anterior são descartados.
+        self._busca_n = 0
         self._volumes = {}  # id da cena -> {resolução: bytes}, da busca atual
         self._wkt = None
         self._entrada = None  # INPUT do algoritmo, fixado na busca
@@ -256,6 +258,7 @@ class JanelaCbers(QDialog):
             self._situacao.setText(str(erro))
             return
         self._cancelar_tarefas()
+        self._busca_n += 1
         self._volumes.clear()
         self._wkt = None
         self._lista.clear()
@@ -265,7 +268,7 @@ class JanelaCbers(QDialog):
         self._botao_buscar.setEnabled(False)
         tarefa = QgsTask.fromFunction(
             "CBERS: buscar cenas", _buscar_em_segundo_plano, poligono.wkt, inicio, fim,
-            self._nuvem.value(), proxy_para_gdal(), on_finished=self._ao_buscar,
+            self._nuvem.value(), proxy_para_gdal(), on_finished=partial(self._ao_buscar, self._busca_n),
         )
         tarefa.progressChanged.connect(self._ao_progresso_busca)
         self._tarefa_busca = tarefa
@@ -275,8 +278,8 @@ class JanelaCbers(QDialog):
         if not self._encerrada and valor > 0:
             self._situacao.setText(f"Lendo a área com imagem de cada cena… {valor:.0f} %")
 
-    def _ao_buscar(self, excecao, resultado=None):
-        if self._encerrada:
+    def _ao_buscar(self, busca_n, excecao, resultado=None):
+        if self._encerrada or busca_n != self._busca_n:
             return
         self._tarefa_busca = None
         self._botao_buscar.setEnabled(True)
@@ -329,13 +332,14 @@ class JanelaCbers(QDialog):
             return
         tarefa = QgsTask.fromFunction(
             "CBERS: miniatura", lambda _tarefa: baixar_qgis(url),
-            on_finished=partial(self._ao_baixar_miniatura, item, candidata.cena.id),
+            on_finished=partial(self._ao_baixar_miniatura, self._busca_n, item, candidata.cena.id),
         )
         self._tarefas_miniaturas[candidata.cena.id] = tarefa
         QgsApplication.taskManager().addTask(tarefa)
 
-    def _ao_baixar_miniatura(self, item, id_cena, excecao, conteudo=None):
-        if self._encerrada:
+    def _ao_baixar_miniatura(self, busca_n, item, id_cena, excecao, conteudo=None):
+        # O item de uma busca anterior já foi apagado da lista.
+        if self._encerrada or busca_n != self._busca_n:
             return
         self._tarefas_miniaturas.pop(id_cena, None)
         imagem = QPixmap()
@@ -360,14 +364,15 @@ class JanelaCbers(QDialog):
                 continue
             tarefa = QgsTask.fromFunction(
                 "CBERS: estimar volume", _estimar_em_segundo_plano, candidata.cena.url_imagem,
-                self._wkt, proxy_para_gdal(), on_finished=partial(self._ao_estimar, id_cena),
+                self._wkt, proxy_para_gdal(), on_finished=partial(self._ao_estimar, self._busca_n, id_cena),
             )
             self._tarefas_estimativa[id_cena] = tarefa
             QgsApplication.taskManager().addTask(tarefa)
         self._atualizar_totais()
 
-    def _ao_estimar(self, id_cena, excecao, volumes=None):
-        if self._encerrada:
+    def _ao_estimar(self, busca_n, id_cena, excecao, volumes=None):
+        # O volume de uma busca anterior é de outro polígono: não pode entrar no cache.
+        if self._encerrada or busca_n != self._busca_n:
             return
         self._tarefas_estimativa.pop(id_cena, None)
         if volumes is not None:
@@ -484,8 +489,9 @@ class JanelaCbers(QDialog):
             return
         camada = QgsRasterLayer(saida, f"CBERS-4A WPM {self._resolucao} m")
         QgsProject.instance().addMapLayer(camada)
-        self._situacao.setText(f"Concluído. Sem imagem dentro do polígono: "
-                               f"{percentual(fracao_sem_dados(saida, self._wkt))}.")
+        sem_imagem = resultados.get("SEM_IMAGEM")
+        texto = "não calculada" if sem_imagem is None else percentual(sem_imagem)
+        self._situacao.setText(f"Concluído. Sem imagem dentro do polígono: {texto}.")
         if self._temporaria:
             self._avisar_temporaria()
 
