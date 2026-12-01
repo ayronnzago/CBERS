@@ -29,7 +29,9 @@ from .rede import baixar_qgis, proxy_para_gdal
 
 REFERENCIAIS = ["SIRGAS 2000", "WGS 84"]
 INICIO_DA_COLECAO = QDate(2023, 3, 2)
-INTERVALO_PROGRESSO_S = 5
+# No diálogo do Processing (QGIS 3.34) cada setProgressText também vira uma linha no log:
+# atualizar o "Restante" no máximo uma vez por minuto.
+INTERVALO_PROGRESSO_S = 60
 
 AJUDA = f"""
 <p>Recorta pelo polígono e mosaica cenas CBERS-4A WPM fusionadas (RGB, 2 m) do catálogo STAC

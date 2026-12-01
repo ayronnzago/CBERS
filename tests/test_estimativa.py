@@ -6,6 +6,7 @@ from cbers_testes.core.estimativa import (
     formatar_tempo,
     formatar_volume,
     precisa_confirmar,
+    segundos,
     tempo_restante,
     volume_bytes,
 )
@@ -66,3 +67,8 @@ def test_formatar_volume_e_tempo():
     assert formatar_tempo(20) == "~20 s"
     assert formatar_tempo(180) == "~3 min"
     assert formatar_tempo(4200) == "~1 h 10 min"
+
+
+def test_segundos_usa_vazao_conservadora_de_meio_mb_por_s():
+    # Medido no QGIS: 176 MB em 336 s (~0,52 MB/s); a estimativa usa 0,5 MB/s.
+    assert segundos(5 * 1024**2) == pytest.approx(10)

@@ -10,8 +10,9 @@ from osgeo import gdal, ogr, osr
 
 # Nível de overview por resolução em metros; nunca "AUTO" (cairia em outro nível).
 NIVEL_OVERVIEW = {2: "NONE", 4: 0, 8: 1}
-# Vazão medida do servidor do INPE com gdal.Warp em 2026-12-01.
-VAZAO_BYTES_POR_S = 0.7 * 1024**2
+# Vazão do INPE com gdal.Warp: ~0,7 MB/s medido em 2026-12-01, mas um recorte real no QGIS
+# levou 336 s para 176 MB (~0,52 MB/s); usar 0,5 MB/s para a estimativa não ser otimista.
+VAZAO_BYTES_POR_S = 0.5 * 1024**2
 # A janela pergunta "Seguir?" acima deste tempo estimado.
 LIMITE_CONFIRMACAO_S = 120
 # Abaixo desta fração de progresso, o tempo restante medido ainda não é confiável.
