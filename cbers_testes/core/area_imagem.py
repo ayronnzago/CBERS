@@ -10,20 +10,27 @@ from osgeo import gdal, ogr, osr
 from .estimativa import envelope_na_cena
 from .gdal_ambiente import ambiente_gdal
 
-# Overview usado: o mais grosso com pixel <= 128 m (nível 5 nas cenas do INPE, ~128,03 m).
+# Overview padrão: o mais grosso com pixel <= 128 m (nível 5 nas cenas do INPE, ~128,03 m).
 PIXEL_ALVO_M = 128
 FOLGA_PIXEL = 1.01
+# Polígono pequeno: descer para versões mais finas até ele ter ao menos isto de pixels no
+# lado menor; a 128 m um lote de dezenas de metros cabe num pixel e vira "tudo ou nada".
+LADO_MINIMO_PX = 16
 
 
-def _nivel_e_pixel(ds: gdal.Dataset) -> tuple[int | str, float]:
+def _nivel_e_pixel(ds: gdal.Dataset, lado_m: float) -> tuple[int | str, float]:
     banda = ds.GetRasterBand(1)
     pixel_cheio = ds.GetGeoTransform()[1]
-    escolhido = ("NONE", pixel_cheio)
-    for nivel in range(banda.GetOverviewCount()):
-        pixel = pixel_cheio * ds.RasterXSize / banda.GetOverview(nivel).XSize
-        if pixel <= PIXEL_ALVO_M * FOLGA_PIXEL:
-            escolhido = (nivel, pixel)
-    return escolhido
+    niveis = [("NONE", pixel_cheio)] + [
+        (nivel, pixel_cheio * ds.RasterXSize / banda.GetOverview(nivel).XSize)
+        for nivel in range(banda.GetOverviewCount())
+    ]
+    candidatos = [(nivel, pixel) for nivel, pixel in niveis if pixel <= PIXEL_ALVO_M * FOLGA_PIXEL]
+    # O mais grosso em que o lado menor tem LADO_MINIMO_PX pixels; se nenhum, o mais fino.
+    for nivel, pixel in reversed(candidatos):
+        if lado_m / pixel >= LADO_MINIMO_PX:
+            return nivel, pixel
+    return candidatos[0]
 
 
 def _vetorizar(mascara: np.ndarray, geotransform, srs: osr.SpatialReference) -> ogr.Geometry | None:
@@ -46,8 +53,8 @@ def area_com_imagem(caminho: str, poligono_wkt: str) -> str:
     try:
         with ambiente_gdal():
             ds = gdal.Open(caminho)
-            nivel, pixel = _nivel_e_pixel(ds)
             min_x, max_x, min_y, max_y = envelope_na_cena(ds, poligono_wkt)
+            nivel, pixel = _nivel_e_pixel(ds, min(max_x - min_x, max_y - min_y))
             recorte = gdal.Warp(
                 "", ds, format="MEM", overviewLevel=nivel, xRes=pixel, yRes=pixel,
                 outputBounds=(min_x - pixel, min_y - pixel, max_x + pixel, max_y + pixel),

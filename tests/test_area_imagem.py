@@ -54,3 +54,16 @@ def test_cobertura_real_de_area_vazia_e_zero():
 def test_erro_do_gdal_vira_mensagem_em_portugues():
     with pytest.raises(RuntimeError, match="área com imagem"):
         area_com_imagem("C:/nao/existe.tif", "POLYGON((-47.8 -15.8, -47.7 -15.8, -47.7 -15.7, -47.8 -15.8))")
+
+
+def test_poligono_pequeno_perto_da_borda_inclinada(cena_sintetica, poligono_de_pixels):
+    # Borda inclinada como a das cenas do INPE: imagem à direita de col = 1000 + (lin - 1000) / 4.
+    lin, col = np.mgrid[0:2048, 0:2048]
+    dados = np.where(col >= 1000 + (lin - 1000) // 4, 10, 0).astype(np.uint8)
+    cena = cena_sintetica(dados=dados, valores_overview=None, niveis_overview=NIVEIS_ATE_128)
+    # Lote de ~56 x 60 m (28 x 30 px) atravessado pela borda: só parte dele tem imagem.
+    # A 128 m o lote inteiro cabe num pixel, e a resposta vira "tudo ou nada".
+    lote = poligono_de_pixels(cena, 860, 500, 888, 530)
+    esperado = dados[500:530, 860:888].astype(bool).mean()
+    assert 0.2 < esperado < 0.5
+    assert cobertura_real(area_com_imagem(cena, lote), lote) == pytest.approx(esperado, abs=0.05)
