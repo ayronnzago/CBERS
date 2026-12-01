@@ -1,9 +1,10 @@
 import datetime
+import json
 
 import pytest
 
 from conftest import retangulo_wkt
-from cbers_testes.core.selecao import TOLERANCIA, avaliar, selecionar
+from cbers_testes.core.selecao import TOLERANCIA, avaliar, candidatas_de, selecionar, todas
 from cbers_testes.core.stac import Cena
 
 # Polígono de 0,1° x 0,1° em Brasília; as "áreas com imagem" são faixas dele.
@@ -105,3 +106,36 @@ def test_descoberta_reporta_resto_abaixo_da_tolerancia():
 def test_cena_sem_area_com_imagem_nao_e_escolhida():
     selecao = selecionar(candidatas({1: "", 20: faixa(-48, -47)}), POLIGONO)
     assert dias(selecao) == [20]
+
+
+def test_todas_usa_as_que_tem_area_e_calcula_descoberta():
+    lista = candidatas({1: "", 10: faixa(-48, -47.85), 20: faixa(-47.85, -47.82)})
+    selecao = todas(lista, POLIGONO)
+    assert dias(selecao) == [20, 10]
+    assert selecao.descoberta == pytest.approx(0.2, abs=0.01)
+
+
+class BaixarDGI:
+    """Responde à DGI com uma resposta dada, ou falha."""
+
+    def __init__(self, resposta=None):
+        self.resposta = resposta
+
+    def __call__(self, url):
+        if self.resposta is None:
+            raise RuntimeError("DGI fora do ar")
+        return json.dumps(self.resposta).encode()
+
+
+def test_candidatas_de_segue_sem_nuvem_quando_dgi_falha():
+    lista, avisos = candidatas_de([cena(20)], POLIGONO, BaixarDGI(), lambda c: faixa(-48, -47))
+    assert lista[0].nuvem is None
+    assert any("Filtro de nuvem indisponível (DGI)" in a and "fora do ar" in a for a in avisos)
+
+
+def test_candidatas_de_junta_nuvem_e_repassa_aviso_de_incompleta():
+    resposta = {"context": {"matched": 3}, "features": [
+        {"properties": {"datetime": "2026-09-20T13:00:00", "path": 206, "row": 133, "cloud_cover": 10.0}}]}
+    lista, avisos = candidatas_de([cena(20)], POLIGONO, BaixarDGI(resposta), lambda c: faixa(-48, -47))
+    assert lista[0].nuvem == 10.0
+    assert any("incompleta" in a for a in avisos)

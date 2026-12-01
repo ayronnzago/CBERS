@@ -5,7 +5,7 @@ import pytest
 from osgeo import gdal
 
 from conftest import ORIGEM_206_133, ponto_utm, retangulo_wkt, wkt_para_4326
-from cbers_testes.core.mosaico import recortar_mosaicar
+from cbers_testes.core.mosaico import fracao_sem_dados, recortar_mosaicar
 
 X0, Y0 = ORIGEM_206_133
 JANELA = (600, 600, 1400, 1400)
@@ -157,3 +157,59 @@ def test_lista_vazia_gera_erro(saida):
     with pytest.raises(ValueError):
         recortar_mosaicar([], "POLYGON((0 0, 1 0, 1 1, 0 0))", 32723, 2, saida)
 
+
+
+def test_fracao_sem_dados_zero_quando_tudo_coberto(cena_sintetica, poligono_de_pixels, saida):
+    cena = cena_sintetica(valor=10)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida)
+    assert fracao_sem_dados(saida, poligono) == pytest.approx(0, abs=0.001)
+
+
+def test_fracao_sem_dados_com_faixa_vazia(cena_sintetica, poligono_de_pixels, saida):
+    dados = np.full((2048, 2048), 10, dtype=np.uint8)
+    dados[600:800, :] = 0  # 1/4 da janela 600..1400
+    cena = cena_sintetica(dados=dados)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida, epsg_rotulo=31983)
+    assert fracao_sem_dados(saida, poligono) == pytest.approx(0.25, abs=0.01)
+
+
+def test_metadados_cenas_e_datas_no_geotiff(cena_sintetica, poligono_de_pixels, saida):
+    cena = cena_sintetica()
+    metadados = {"CBERS_CENAS": "A;B", "CBERS_DATAS": "2026-09-24;2026-08-24",
+                 "CBERS_FONTE": "INPE", "CBERS_RESOLUCAO_M": "2",
+                 "TIFFTAG_IMAGEDESCRIPTION": "CBERS-4A WPM (INPE): cenas 2026-09-24 206/133"}
+    recortar_mosaicar([cena], poligono_de_pixels(cena, *JANELA), 32723, 2, saida, metadados=metadados)
+    gravados = gdal.Open(saida).GetMetadata()
+    assert {k: gravados.get(k) for k in metadados} == metadados
+
+
+def test_fracao_sem_dados_ignora_a_faixa_de_um_pixel_no_contorno(cena_sintetica, poligono_de_pixels, saida):
+    # No INPE, a 4/8 m e a 2 m, a 1ª faixa de pixels do contorno pode vir 0 (centro do pixel de
+    # saída dentro, pixel de origem cortado): é efeito de borda, não falta de imagem.
+    cena = cena_sintetica(valor=10)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida)
+    ds = gdal.Open(saida, gdal.GA_Update)
+    for i in range(1, 4):
+        banda = ds.GetRasterBand(i)
+        dados = banda.ReadAsArray()
+        dados[0, :] = dados[-1, :] = dados[:, 0] = dados[:, -1] = 0
+        banda.WriteArray(dados)
+    ds = None
+    assert fracao_sem_dados(saida, poligono) == pytest.approx(0, abs=0.001)
+
+
+def test_fracao_sem_dados_conta_falta_no_interior(cena_sintetica, poligono_de_pixels, saida):
+    cena = cena_sintetica(valor=10)
+    poligono = poligono_de_pixels(cena, *JANELA)
+    recortar_mosaicar([cena], poligono, 32723, 2, saida)
+    ds = gdal.Open(saida, gdal.GA_Update)
+    for i in range(1, 4):
+        banda = ds.GetRasterBand(i)
+        dados = banda.ReadAsArray()
+        dados[300:400, 300:400] = 0  # 100 x 100 de 800 x 800 = 1,56 %
+        banda.WriteArray(dados)
+    ds = None
+    assert fracao_sem_dados(saida, poligono) == pytest.approx(0.0156, abs=0.001)

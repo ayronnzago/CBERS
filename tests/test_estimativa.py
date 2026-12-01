@@ -1,3 +1,4 @@
+import pytest
 from osgeo import gdal
 
 from cbers_testes.core.estimativa import (
@@ -5,6 +6,7 @@ from cbers_testes.core.estimativa import (
     formatar_tempo,
     formatar_volume,
     precisa_confirmar,
+    tempo_restante,
     volume_bytes,
 )
 
@@ -46,9 +48,15 @@ def test_volume_poligono_fora_da_cena_e_zero(cena_sintetica, poligono_de_pixels)
     assert volume_bytes(cena, fora, 2) == 0
 
 
-def test_precisa_confirmar_acima_de_1gb():
-    assert not precisa_confirmar(1024**3)
-    assert precisa_confirmar(1024**3 + 1)
+def test_precisa_confirmar_acima_de_2_min():
+    assert not precisa_confirmar(120)
+    assert precisa_confirmar(121)
+
+
+def test_tempo_restante():
+    assert tempo_restante(10, 0.02) is None  # antes de 3 %: usar a estimativa prévia
+    assert tempo_restante(30, 0.25) == pytest.approx(90)
+    assert tempo_restante(60, 1.0) == 0
 
 
 def test_formatar_volume_e_tempo():

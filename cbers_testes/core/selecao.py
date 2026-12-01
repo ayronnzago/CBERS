@@ -8,14 +8,15 @@ parar e se uma cena acrescenta o bastante; a área que sobrar sem imagem é semp
 No mosaico, a sobreposição continua com a mais recente por cima.
 """
 
+import datetime
 from dataclasses import dataclass
 from typing import Callable
 
 from osgeo import ogr
 
-from .geometria import cobertura_real
-from .nuvem import Nuvens, nuvem_da_cena
-from .stac import Cena
+from .geometria import bbox, cobertura_real, filtrar_que_intersectam
+from .nuvem import Nuvens, buscar_nuvens, nuvem_da_cena
+from .stac import Baixar, Cena, buscar_cenas
 
 TOLERANCIA = 0.005  # 0,5 % da área do polígono
 
@@ -69,3 +70,34 @@ def selecionar(candidatas: list[Candidata], poligono_wkt: str, nuvem_maxima: flo
         falta = falta.Difference(ogr.CreateGeometryFromWkt(melhor.area_wkt))
     escolhidas.sort(key=lambda c: c.cena.data, reverse=True)
     return Selecao(escolhidas, cobertura_real(falta.ExportToWkt(), poligono_wkt))
+
+
+def todas(candidatas: list[Candidata], poligono_wkt: str) -> Selecao:
+    """Sem seleção automática (IDs informados): todas as cenas com imagem no polígono."""
+    escolhidas = sorted((c for c in candidatas if c.area_wkt), key=lambda c: c.cena.data, reverse=True)
+    falta = ogr.CreateGeometryFromWkt(poligono_wkt)
+    for candidata in escolhidas:
+        falta = falta.Difference(ogr.CreateGeometryFromWkt(candidata.area_wkt))
+    return Selecao(escolhidas, cobertura_real(falta.ExportToWkt(), poligono_wkt))
+
+
+def candidatas_de(cenas: list[Cena], poligono_wkt: str, baixar: Baixar,
+                  area_de: Callable[[Cena], str]) -> tuple[list[Candidata], list[str]]:
+    """Junta nuvem (DGI) e área real às cenas. Falha da DGI vira aviso e segue sem nuvem."""
+    avisos = []
+    nuvens: Nuvens = {}
+    if cenas:
+        datas = [c.data for c in cenas]
+        try:
+            nuvens, aviso = buscar_nuvens(bbox(poligono_wkt), min(datas), max(datas), baixar)
+            if aviso:
+                avisos.append(aviso)
+        except (RuntimeError, ValueError, KeyError) as erro:
+            avisos.append(f"Filtro de nuvem indisponível (DGI): {erro}. Seguindo sem filtro de nuvem.")
+    return avaliar(cenas, nuvens, poligono_wkt, area_de), avisos
+
+
+def buscar_candidatas(poligono_wkt: str, inicio: datetime.date, fim: datetime.date, baixar: Baixar,
+                      area_de: Callable[[Cena], str]) -> tuple[list[Candidata], list[str]]:
+    cenas = filtrar_que_intersectam(buscar_cenas(bbox(poligono_wkt), inicio, fim, baixar), poligono_wkt)
+    return candidatas_de(cenas, poligono_wkt, baixar, area_de)

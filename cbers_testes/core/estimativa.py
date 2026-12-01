@@ -12,7 +12,10 @@ from osgeo import gdal, ogr, osr
 NIVEL_OVERVIEW = {2: "NONE", 4: 0, 8: 1}
 # Vazão medida do servidor do INPE com gdal.Warp em 2026-12-01.
 VAZAO_BYTES_POR_S = 0.7 * 1024**2
-LIMITE_CONFIRMACAO = 1024**3
+# A janela pergunta "Seguir?" acima deste tempo estimado.
+LIMITE_CONFIRMACAO_S = 120
+# Abaixo desta fração de progresso, o tempo restante medido ainda não é confiável.
+PROGRESSO_MINIMO = 0.03
 
 
 def epsg_da_cena(caminho: str) -> int:
@@ -61,8 +64,15 @@ def segundos(volume: int) -> float:
     return volume / VAZAO_BYTES_POR_S
 
 
-def precisa_confirmar(volume_total: int) -> bool:
-    return volume_total > LIMITE_CONFIRMACAO
+def precisa_confirmar(segundos_estimados: float) -> bool:
+    return segundos_estimados > LIMITE_CONFIRMACAO_S
+
+
+def tempo_restante(decorrido_s: float, fracao: float) -> float | None:
+    """Tempo restante pela velocidade real até agora; None no começo (usar a estimativa prévia)."""
+    if fracao < PROGRESSO_MINIMO:
+        return None
+    return decorrido_s * (1 - fracao) / fracao
 
 
 def formatar_volume(volume: int) -> str:

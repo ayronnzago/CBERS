@@ -51,6 +51,10 @@ def cena_de_item(item: dict) -> Cena:
     )
 
 
+def descricao_cena(cena: Cena) -> str:
+    return f"{cena.data:%d/%m/%Y} (órbita/ponto {cena.orbita_ponto})"
+
+
 def _link_proximo(resposta: dict) -> str | None:
     for link in resposta.get("links", []):
         if link.get("rel") == "next":

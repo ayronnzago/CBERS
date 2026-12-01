@@ -10,6 +10,7 @@ from cbers_testes.core.stac import (
     buscar_cenas,
     cena_de_item,
     cena_por_id,
+    descricao_cena,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -91,6 +92,11 @@ def test_cena_de_item_sem_imagem_gera_erro():
     del item["assets"]["tci"]
     with pytest.raises(ValueError):
         cena_de_item(item)
+
+
+def test_descricao_cena_tem_data_e_orbita_ponto():
+    cena = cena_de_item(ler_fixture("item.json"))
+    assert descricao_cena(cena) == "24/09/2026 (órbita/ponto 206/133)"
 
 
 def test_cena_por_id_monta_url_do_item():
