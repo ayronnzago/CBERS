@@ -15,6 +15,7 @@ from cbers_testes.core.estimativa import volume_bytes
 from cbers_testes.core.geometria import cobertura_real
 from cbers_testes.core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
 from cbers_testes.core.mosaico import recortar_mosaicar
+from cbers_testes.core.nuvem import buscar_nuvens
 from cbers_testes.core.stac import buscar_cenas
 
 pytestmark = pytest.mark.rede
@@ -112,3 +113,17 @@ def test_area_real_df_206_133():
     print(f"DF 206/133: {segundos:.1f} s, {registro['bytes'] / 1024:.0f} KB, cobertura {fracao:.1%}")
     assert segundos < 15
     assert 0.5 < fracao < 1.0
+
+
+BBOX_DF = (-48.29, -16.06, -47.3, -15.49)
+
+
+def test_dgi_real_tem_nuvem_da_206_133():
+    nuvens = buscar_nuvens(BBOX_DF, datetime.date(2026, 9, 1), datetime.date(2026, 9, 30), baixar)
+    assert nuvens[("2026-09-24", 206, 133)] == 0.0
+
+
+def test_nuvem_em_degraus_de_10():
+    nuvens = buscar_nuvens(BBOX_DF, datetime.date(2025, 12, 1), datetime.date(2026, 12, 1), baixar)
+    print(f"DGI DF: {len(nuvens)} cenas, valores {sorted(set(nuvens.values()))}")
+    assert nuvens and all(valor % 10 == 0 for valor in nuvens.values())
