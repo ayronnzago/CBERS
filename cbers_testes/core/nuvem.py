@@ -20,12 +20,18 @@ LIMITE_DGI = 500
 Nuvens = dict[tuple[str, int, int], float]
 
 
+def _total_informado(resposta: dict) -> int | None:
+    total = resposta.get("context", {}).get("matched", resposta.get("numberMatched"))
+    return int(total) if total is not None else None
+
+
 def buscar_nuvens(
     bbox: tuple[float, float, float, float],
     inicio: datetime.date,
     fim: datetime.date,
     baixar: Baixar,
-) -> Nuvens:
+) -> tuple[Nuvens, str | None]:
+    """Nuvem por cena e um aviso se vieram menos cenas do que a DGI diz ter encontrado."""
     base = (
         f"{URL_DGI}?collections={COLECAO_DGI}"
         f"&bbox={','.join(str(v) for v in bbox)}"
@@ -33,17 +39,30 @@ def buscar_nuvens(
         f"&limit={LIMITE_DGI}"
     )
     nuvens: Nuvens = {}
+    unicas = set()
+    total = None
     pagina = 1
     while True:
-        itens = json.loads(baixar(f"{base}&page={pagina}"))["features"]
+        resposta = json.loads(baixar(f"{base}&page={pagina}"))
+        if pagina == 1:
+            total = _total_informado(resposta)
+        itens = resposta["features"]
         for item in itens:
             props = item["properties"]
+            chave = (props["datetime"][:10], int(props["path"]), int(props["row"]))
+            unicas.add(chave)
             if props.get("cloud_cover") is not None:
-                chave = (props["datetime"][:10], int(props["path"]), int(props["row"]))
                 nuvens[chave] = float(props["cloud_cover"])
         if len(itens) < LIMITE_DGI:
-            return nuvens
+            break
         pagina += 1
+    aviso = None
+    if total is not None and len(unicas) < total:
+        aviso = (
+            f"A DGI informou {total} cena(s), mas só {len(unicas)} vieram na resposta; "
+            "a nuvem pode estar incompleta para algumas cenas."
+        )
+    return nuvens, aviso
 
 
 def nuvem_da_cena(cena: Cena, nuvens: Nuvens) -> float | None:

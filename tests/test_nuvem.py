@@ -37,9 +37,10 @@ def cena(data, orbita_ponto):
 
 def test_buscar_nuvens_le_cloud_cover_path_row():
     baixar = BaixarFalso([json.loads(FIXTURE.read_text(encoding="utf-8"))])
-    nuvens = buscar_nuvens(BBOX, INICIO, FIM, baixar)
+    nuvens, aviso = buscar_nuvens(BBOX, INICIO, FIM, baixar)
     assert nuvens[("2026-09-24", 206, 133)] == 0.0
     assert nuvens[("2026-11-30", 205, 133)] == 30.0
+    assert aviso is None  # matched 24 = 24 cenas únicas
 
 
 def test_buscar_nuvens_monta_url_sem_seguir_next():
@@ -56,14 +57,14 @@ def test_buscar_nuvens_pagina_quando_cheia_e_ignora_repetidos():
     cheia = {"features": [item("2026-01-01", 206, 133, 10.0)] * LIMITE_DGI}
     resto = {"features": [item("2026-01-01", 206, 133, 10.0), item("2026-02-01", 206, 133, 20.0)]}
     baixar = BaixarFalso([cheia, resto])
-    nuvens = buscar_nuvens(BBOX, INICIO, FIM, baixar)
+    nuvens, _ = buscar_nuvens(BBOX, INICIO, FIM, baixar)
     assert "page=2" in baixar.urls[1]
     assert nuvens == {("2026-01-01", 206, 133): 10.0, ("2026-02-01", 206, 133): 20.0}
 
 
 def test_buscar_nuvens_ignora_nuvem_nula():
     baixar = BaixarFalso([{"features": [item("2026-01-01", 206, 133, None)]}])
-    assert buscar_nuvens(BBOX, INICIO, FIM, baixar) == {}
+    assert buscar_nuvens(BBOX, INICIO, FIM, baixar)[0] == {}
 
 
 def test_nuvem_da_cena_casa_data_e_orbita_ponto():
@@ -78,3 +79,21 @@ def test_nuvem_da_cena_sem_par_e_none():
 def test_descricao_nuvem():
     assert descricao_nuvem(10.0) == "nuvem 10 % (cena inteira)"
     assert descricao_nuvem(None) == "nuvem: indisponível"
+
+
+def test_aviso_quando_dgi_informa_mais_cenas_do_que_vieram():
+    pagina = {"context": {"matched": 5}, "features": [item("2026-01-01", 206, 133, 0.0),
+                                                       item("2026-01-01", 206, 133, 0.0),
+                                                       item("2026-02-01", 206, 133, None)]}
+    _, aviso = buscar_nuvens(BBOX, INICIO, FIM, BaixarFalso([pagina]))
+    assert "5" in aviso and "2" in aviso and "incompleta" in aviso
+
+
+def test_aviso_com_number_matched():
+    pagina = {"numberMatched": 3, "features": [item("2026-01-01", 206, 133, 0.0)]}
+    assert "incompleta" in buscar_nuvens(BBOX, INICIO, FIM, BaixarFalso([pagina]))[1]
+
+
+def test_sem_total_informado_nao_avisa():
+    pagina = {"features": [item("2026-01-01", 206, 133, 0.0)]}
+    assert buscar_nuvens(BBOX, INICIO, FIM, BaixarFalso([pagina]))[1] is None

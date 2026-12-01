@@ -12,10 +12,11 @@ from osgeo import gdal
 
 from cbers_testes.core.area_imagem import area_com_imagem
 from cbers_testes.core.estimativa import volume_bytes
-from cbers_testes.core.geometria import cobertura_real
 from cbers_testes.core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
+from cbers_testes.core.geometria import bbox, cobertura_real, filtrar_que_intersectam
 from cbers_testes.core.mosaico import recortar_mosaicar
 from cbers_testes.core.nuvem import buscar_nuvens
+from cbers_testes.core.selecao import avaliar, selecionar
 from cbers_testes.core.stac import buscar_cenas
 
 pytestmark = pytest.mark.rede
@@ -119,11 +120,27 @@ BBOX_DF = (-48.29, -16.06, -47.3, -15.49)
 
 
 def test_dgi_real_tem_nuvem_da_206_133():
-    nuvens = buscar_nuvens(BBOX_DF, datetime.date(2026, 9, 1), datetime.date(2026, 9, 30), baixar)
+    nuvens, _ = buscar_nuvens(BBOX_DF, datetime.date(2026, 9, 1), datetime.date(2026, 9, 30), baixar)
     assert nuvens[("2026-09-24", 206, 133)] == 0.0
 
 
 def test_nuvem_em_degraus_de_10():
-    nuvens = buscar_nuvens(BBOX_DF, datetime.date(2025, 12, 1), datetime.date(2026, 12, 1), baixar)
+    nuvens, aviso = buscar_nuvens(BBOX_DF, datetime.date(2025, 12, 1), datetime.date(2026, 12, 1), baixar)
     print(f"DGI DF: {len(nuvens)} cenas, valores {sorted(set(nuvens.values()))}")
     assert nuvens and all(valor % 10 == 0 for valor in nuvens.values())
+    assert aviso is None
+
+
+def test_selecao_real_df_set_out_2026():
+    df = (Path(__file__).parent / "fixtures" / "df.wkt").read_text(encoding="utf-8").strip()
+    inicio, fim = datetime.date(2026, 9, 1), datetime.date(2026, 10, 31)
+    cenas = filtrar_que_intersectam(buscar_cenas(bbox(df), inicio, fim, baixar), df)
+    nuvens, _ = buscar_nuvens(bbox(df), inicio, fim, baixar)
+    comeco = time.time()
+    candidatas = avaliar(cenas, nuvens, df, lambda c: area_com_imagem(caminho_vsicurl(c.url_imagem), df))
+    selecao = selecionar(candidatas, df)
+    print(f"DF set-out/2026: {len(cenas)} cenas, áreas em {time.time() - comeco:.0f} s; escolhidas "
+          + ", ".join(f"{c.cena.data} {c.cena.orbita_ponto} ({c.cobertura:.0%})" for c in selecao.escolhidas)
+          + f"; descoberta {selecao.descoberta:.2%}")
+    assert selecao.escolhidas
+    assert selecao.descoberta < 0.05
