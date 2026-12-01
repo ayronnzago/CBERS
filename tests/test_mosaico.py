@@ -5,7 +5,7 @@ import pytest
 from osgeo import gdal
 
 from conftest import ORIGEM_206_133, ponto_utm, retangulo_wkt, wkt_para_4326
-from cbers_testes.core.mosaico import cena_tem_dados, recortar_mosaicar
+from cbers_testes.core.mosaico import recortar_mosaicar
 
 X0, Y0 = ORIGEM_206_133
 JANELA = (600, 600, 1400, 1400)
@@ -157,16 +157,3 @@ def test_lista_vazia_gera_erro(saida):
     with pytest.raises(ValueError):
         recortar_mosaicar([], "POLYGON((0 0, 1 0, 1 1, 0 0))", 32723, 2, saida)
 
-
-def test_cena_tem_dados(cena_sintetica, poligono_de_pixels):
-    dados = np.full((2048, 2048), 10, dtype=np.uint8)
-    dados[:, :1024] = 0
-    cena = cena_sintetica(dados=dados, valores_overview=None)
-    assert not cena_tem_dados(cena, poligono_de_pixels(cena, 100, 100, 900, 900))
-    assert cena_tem_dados(cena, poligono_de_pixels(cena, 1200, 100, 2000, 900))
-
-
-def test_cena_tem_dados_poligono_pequeno(cena_sintetica, poligono_de_pixels):
-    # ~60 m: menor que poucos pixels das overviews; precisa cair na resolução cheia.
-    cena = cena_sintetica(valor=10, valores_overview=(0, 0))
-    assert cena_tem_dados(cena, poligono_de_pixels(cena, 1000, 1000, 1030, 1030))

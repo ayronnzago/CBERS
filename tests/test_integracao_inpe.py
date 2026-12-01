@@ -2,13 +2,17 @@
 
 import datetime
 import re
+import time
 import urllib.request
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from osgeo import gdal
 
+from cbers_testes.core.area_imagem import area_com_imagem
 from cbers_testes.core.estimativa import volume_bytes
+from cbers_testes.core.geometria import cobertura_real
 from cbers_testes.core.gdal_ambiente import ambiente_gdal, caminho_vsicurl
 from cbers_testes.core.mosaico import recortar_mosaicar
 from cbers_testes.core.stac import buscar_cenas
@@ -96,3 +100,15 @@ def test_proxy_por_thread_vale_no_warp(poligono_de_pixels, tmp_path):
     with ambiente_gdal(proxy="127.0.0.1:9"):
         with pytest.raises(RuntimeError, match="INPE"):
             recortar_mosaicar([URL_206_133], poligono, 32723, 8, str(tmp_path / "s.tif"))
+
+
+def test_area_real_df_206_133():
+    df = (Path(__file__).parent / "fixtures" / "df.wkt").read_text(encoding="utf-8").strip()
+    inicio = time.time()
+    with trafego() as registro:
+        area = area_com_imagem(URL_206_133, df)
+    segundos = time.time() - inicio
+    fracao = cobertura_real(area, df)
+    print(f"DF 206/133: {segundos:.1f} s, {registro['bytes'] / 1024:.0f} KB, cobertura {fracao:.1%}")
+    assert segundos < 15
+    assert 0.5 < fracao < 1.0

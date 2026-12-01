@@ -50,11 +50,18 @@ def filtrar_que_intersectam(cenas: list[Cena], poligono_wkt: str) -> list[Cena]:
     return [c for c in cenas if _geometria_cena(c).Intersects(poligono)]
 
 
-def cobertura(cena: Cena, poligono_wkt: str) -> float:
+def cobertura_real(area_wkt: str, poligono_wkt: str) -> float:
+    """Fração do polígono dentro da área dada (ambos em 4326); área vazia ("") dá 0."""
+    if not area_wkt:
+        return 0.0
     poligono = ogr.CreateGeometryFromWkt(poligono_wkt)
     epsg = _epsg_do_centroide(poligono)
-    comum = _geometria_cena(cena).Intersection(poligono)
+    comum = ogr.CreateGeometryFromWkt(area_wkt).Intersection(poligono)
     return _area_utm(comum, epsg) / _area_utm(poligono, epsg)
+
+
+def cobertura(cena: Cena, poligono_wkt: str) -> float:
+    return cobertura_real(_geometria_cena(cena).ExportToWkt(), poligono_wkt)
 
 
 def epsg_saida(epsgs_cenas: set[int], poligono_wkt: str) -> int:

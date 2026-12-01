@@ -18,7 +18,8 @@ def cena_sintetica(tmp_path):
     """
 
     def criar(nome="cena.tif", epsg=32723, origem=ORIGEM_206_133, tamanho=2048,
-              valor=10, valores_overview=(200, 250), dados=None, ruido=False):
+              valor=10, valores_overview=(200, 250), dados=None, ruido=False,
+              niveis_overview=(2, 4)):
         caminho = str(tmp_path / nome)
         ds = gdal.GetDriverByName("GTiff").Create(
             caminho, tamanho, tamanho, 3, gdal.GDT_Byte,
@@ -38,7 +39,7 @@ def cena_sintetica(tmp_path):
             banda = ds.GetRasterBand(i)
             banda.SetNoDataValue(0)
             banda.WriteArray(dados)
-        ds.BuildOverviews("NEAREST", [2, 4])
+        ds.BuildOverviews("NEAREST", list(niveis_overview))
         # valores_overview=None mantém as overviews calculadas a partir dos dados.
         for i in range(1, 4):
             for nivel, valor_ov in enumerate(valores_overview or ()):

@@ -9,40 +9,17 @@ from typing import Callable
 
 from osgeo import gdal, osr
 
-from .estimativa import NIVEL_OVERVIEW, envelope_na_cena
+from .estimativa import NIVEL_OVERVIEW
 from .gdal_ambiente import ambiente_gdal
 
 RESOLUCOES = (2, 4, 8)
 OPCOES_CRIACAO = ["TILED=YES", "COMPRESS=DEFLATE", "PREDICTOR=2", "BIGTIFF=IF_SAFER"]
-# Na verificação de dados, o polígono precisa ter ao menos isto de pixels no lado menor.
-LADO_MINIMO_PX = 16
 MENOR_OVERVIEW_PX = 256
 
 
 def _opcoes_corte(poligono_wkt: str) -> dict:
     return {"cutlineWKT": poligono_wkt, "cutlineSRS": "EPSG:4326", "cropToCutline": True,
             "srcNodata": 0, "dstNodata": 0, "resampleAlg": "near"}
-
-
-def _nivel_para_verificar(ds: gdal.Dataset, poligono_wkt: str) -> int | str:
-    min_x, max_x, min_y, max_y = envelope_na_cena(ds, poligono_wkt)
-    lado = min(max_x - min_x, max_y - min_y)
-    pixel = ds.GetGeoTransform()[1]
-    banda = ds.GetRasterBand(1)
-    for nivel in reversed(range(banda.GetOverviewCount())):
-        fator = ds.RasterXSize / banda.GetOverview(nivel).XSize
-        if lado / (pixel * fator) >= LADO_MINIMO_PX:
-            return nivel
-    return "NONE"
-
-
-def cena_tem_dados(caminho: str, poligono_wkt: str) -> bool:
-    """Diz se a cena tem algum pixel válido dentro do polígono, lendo a menor overview útil."""
-    with ambiente_gdal():
-        nivel = _nivel_para_verificar(gdal.Open(caminho), poligono_wkt)
-        recorte = gdal.Warp("", caminho, format="MEM", overviewLevel=nivel,
-                            **_opcoes_corte(poligono_wkt))
-        return bool(recorte.ReadAsArray().any())
 
 
 def _niveis_overview(ds: gdal.Dataset) -> list[int]:
